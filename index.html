@@ -362,9 +362,9 @@ table.pt{border-collapse:separate;border-spacing:0;width:100%;min-width:1040px;f
         <label class="f" for="catbtn">Ngành hàng</label>
         <button type="button" class="catbtn" id="catbtn" aria-expanded="false" aria-controls="catp"><span id="catlbl" class="ph">Chọn ngành hàng</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
         <div class="catp" id="catp" hidden>
-          <div class="aib" id="aib" hidden>
-            <div class="aih"><b>AI gợi ý ngành phí thấp nhất</b><small>AI tìm các ngành đăng đúng cho sản phẩm, rồi xếp theo phí từ thấp đến cao</small></div>
-            <div class="aiw"><textarea id="aid" rows="2" placeholder="Tên, mô tả sản phẩm. VD: Máy massage cổ vai gáy, pin sạc, có nhiệt" aria-label="Thông tin sản phẩm cho AI"></textarea>
+          <div class="aib" id="aib">
+            <div class="aih"><b id="aiht">Gợi ý ngành phí thấp nhất</b><small id="aihs">Tìm các ngành khớp tên sản phẩm trong danh mục, rồi xếp theo phí từ thấp đến cao</small></div>
+            <div class="aiw"><textarea id="aid" rows="2" placeholder="Tên, mô tả sản phẩm. VD: Máy massage cổ vai gáy, pin sạc, có nhiệt" aria-label="Tên hoặc mô tả sản phẩm"></textarea>
             <div class="aia"><label class="aif" id="aifl" hidden>Thêm ảnh<input type="file" accept="image/*" id="aiimg"></label><span id="ainm"></span><button type="button" id="aigo">Gợi ý</button></div></div>
             <div id="aires" aria-live="polite"></div>
           </div>
@@ -549,6 +549,7 @@ var SP_FEE = {"Máy tính & Laptop":{"Máy Tính Bàn":[["Máy Tính All in one"
     if(typeof S.json==='function'){var v=await S.json(p,o);return{text:typeof v==='string'?v:JSON.stringify(v)}}
     throw{code:'capability_removed',message:'sample không gọi được'}}
   var SAMPLE=null,aiImg=null,aiBusy=false;
+  function aiMode(on){$('aiht').textContent=on?'AI gợi ý ngành phí thấp nhất':'Gợi ý ngành phí thấp nhất';$('aihs').textContent=on?'AI tìm các ngành đăng đúng cho sản phẩm, rồi xếp theo phí từ thấp đến cao':'Tìm các ngành khớp tên sản phẩm trong danh mục, rồi xếp theo phí từ thấp đến cao';$('aiall').hidden=!on;if(!on)$('aifl').hidden=true}
   function searchIn(pl,q,n){var t0=t;t=TS[pl];try{return searchIn0(pl,q,n)}finally{t=t0}}
   function searchIn0(pl,q,n){var qq=fold(String(q||'').trim()).replace(/[^a-z0-9 ]/g,' ').trim();if(qq.length<2)return[];var w=qq.split(/\s+/);
     return flat(pl).map(function(x){var h=' '+x.k,c=' '+x.c,hit=w.filter(function(y){return h.indexOf(' '+y)>-1}).length;if(!hit)return null;return{x:x,s:(w.length-hit)*3+(w.every(function(y){return c.indexOf(' '+y)>-1})?0:2)}}).filter(Boolean).sort(function(a,b){return a.s-b.s}).slice(0,n||30).map(function(o){return o.x.p})}
@@ -575,17 +576,30 @@ var SP_FEE = {"Máy tính & Laptop":{"Máy Tính Bàn":[["Máy Tính All in one"
     list.sort(function(a,b){return a.fee-b.fee});
     var pool=list.filter(function(x){return x.fit==='đúng'});var best=(pool.length?pool:list)[0]||null;
     return{list:list,best:best}}
+  // gợi ý không cần AI: tìm theo tên trong danh mục, giữ các ngành khớp nhất rồi xếp theo phí
+  function localSuggest(pl,desc){var STOP=' cho va cua voi loai hang san pham sp the mot cai chiec bo set size mau new hot sale gia re cao cap chinh hang '.split(' ');
+    var w=fold(String(desc||'')).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(function(y){return y.length>=2&&STOP.indexOf(y)<0&&!/^\d+$/.test(y)}).slice(0,12);
+    if(!w.length)return{list:[],best:null,local:true};var used=/(^| )(cu|da qua su dung|second|2hand|like new)( |$)/.test(' '+fold(desc)+' ');
+    var t0=t;t=TS[pl];try{var sc=flat(pl).map(function(x){if(!used&&/da qua su dung/.test(x.k))return null;var h=' '+x.k+' ',c=' '+x.c+' ',s=0,hc=0;
+      w.forEach(function(y){if(c.indexOf(' '+y+' ')>-1){s+=3;hc++}else if(c.indexOf(' '+y)>-1){s+=2;hc++}else if(h.indexOf(' '+y)>-1)s+=1});
+      if(!hc&&s<2)return null;return{x:x,s:s}}).filter(Boolean);
+      if(!sc.length)return{list:[],best:null,local:true};var top=Math.max.apply(null,sc.map(function(o){return o.s}));
+      var keep=sc.filter(function(o){return o.s>=Math.max(2,top*0.6)}).sort(function(a,b){return b.s-a.s}).slice(0,10);
+      var list=keep.map(function(o){var f=feeAt(pl,o.x.p);return f==null?null:{p:o.x.p,fee:f,fit:o.s===top?'đúng':'có thể',why:''}}).filter(Boolean);
+      list.sort(function(a,b){return a.fee-b.fee});var pool=list.filter(function(x){return x.fit==='đúng'});
+      return{list:list,best:(pool.length?pool:list)[0]||null,local:true}}finally{t=t0}}
   function aiShow(res){var box=$('aires');
-    if(!res.list.length){box.innerHTML='<p>AI chưa tìm được ngành phù hợp. Thử ghi rõ hơn loại sản phẩm, công dụng.</p>';return}
+    if(!res.list.length){box.innerHTML='<p>'+(res.local?'Chưa tìm thấy ngành khớp tên này. Thử gõ tên loại hàng ngắn gọn hơn (VD: thớt gỗ, áo thun, nồi chiên) hoặc dùng ô Tìm kiếm bên dưới.':'AI chưa tìm được ngành phù hợp. Thử ghi rõ hơn loại sản phẩm, công dụng.')+'</p>'+(res.note||'');return}
     box._list=res.list;
-    box.innerHTML=res.list.map(function(x,i){var b=x===res.best;return '<button type="button" class="air'+(b?' best':'')+'" data-i="'+i+'"><span>'+esc(x.p[2])+(x.fit==='đúng'?'<i>Đúng ngành</i>':'<i class="mb">Có thể</i>')+'</span><small>'+esc(x.p[0]+' › '+x.p[1])+(x.why?' · '+esc(x.why):'')+'</small><b>'+N(x.fee)+'%</b><em>'+(b?'Đề xuất':'Chọn')+'</em></button>'}).join('')
-      +'<p class="ainote">Đã xếp theo '+fx('hh').c.toLowerCase()+' '+(t===2?'shop Mall':'shop thường')+' từ thấp đến cao. Kiểm tra lại ngành trước khi đăng: chọn sai ngành có thể bị sàn phạt.</p>'}
+    box.innerHTML=res.list.map(function(x,i){var b=x===res.best;return '<button type="button" class="air'+(b?' best':'')+'" data-i="'+i+'"><span>'+esc(x.p[2])+(res.local?(x.fit==='đúng'?'<i>Khớp nhất</i>':'<i class="mb">Gần giống</i>'):(x.fit==='đúng'?'<i>Đúng ngành</i>':'<i class="mb">Có thể</i>'))+'</span><small>'+esc(x.p[0]+' › '+x.p[1])+(x.why?' · '+esc(x.why):'')+'</small><b>'+N(x.fee)+'%</b><em>'+(b?'Đề xuất':'Chọn')+'</em></button>'}).join('')
+      +(res.note||'')+'<p class="ainote">'+(res.local?'Gợi ý theo tên ngành trong danh mục, không dùng AI. ':'')+'Đã xếp theo '+fx('hh').c.toLowerCase()+' '+(t===2?'shop Mall':'shop thường')+' từ thấp đến cao. Kiểm tra lại ngành trước khi đăng: chọn sai ngành có thể bị sàn phạt.</p>'}
   $('aires').addEventListener('click',function(e){var b=e.target.closest('.air');if(!b)return;choose(this._list[+b.dataset.i].p)});
   $('aiimg').addEventListener('change',function(){aiImg=this.files&&this.files[0]||null;$('ainm').textContent=aiImg?aiImg.name:''});
   function aiErr(e){var c=e&&e.code;return c==='rate_limited'?'AI đang bận, thử lại sau ít phút.':c==='not_granted'?'Chưa cho phép trang dùng AI. Tải lại trang (F5), bấm Gợi ý rồi chọn Cho phép. Nếu không hiện hộp hỏi, mở trang trên trình duyệt đã đăng nhập claude.ai.':c==='bad_json'?'AI chưa trả đúng danh sách ngành, bấm Gợi ý lần nữa.':'AI chưa trả lời được, thử lại'+(c||e&&e.message?' (lỗi: '+String(c||e.message).slice(0,80)+')':'')+'.'}
-  $('aigo').addEventListener('click',async function(){var d=$('aid').value.trim();if(d.length<3&&!aiImg){$('aires').innerHTML='<p>Nhập tên hoặc mô tả sản phẩm trước.</p>';$('aid').focus();return}
-    if(aiBusy)return;aiBusy=true;var btn=this,pl=pf;btn.disabled=true;btn.textContent='Đang tìm…';$('aires').innerHTML='<p>AI đang tra danh mục '+esc(PF[pl].name)+'…</p>';
-    try{var res=await aiSuggest(pl,(d||'(xem ảnh)').slice(0,1500),aiImg);if(pf===pl&&!catp.hidden)aiShow(res)}catch(e){$('aires').innerHTML='<p>'+esc(aiErr(e))+'</p>'}
+  $('aigo').addEventListener('click',async function(){var d=$('aid').value.trim();if(d.length<(SAMPLE?3:2)&&!(SAMPLE&&aiImg)){$('aires').innerHTML='<p>Nhập tên hoặc mô tả sản phẩm trước.</p>';$('aid').focus();return}
+    if(aiBusy)return;aiBusy=true;var btn=this,pl=pf;btn.disabled=true;btn.textContent='Đang tìm…';$('aires').innerHTML='<p>'+(SAMPLE?'AI đang tra danh mục ':'Đang tìm trong danh mục ')+esc(PF[pl].name)+'…</p>';
+    try{var res;if(!SAMPLE){res=localSuggest(pl,d)}else{try{res=await aiSuggest(pl,(d||'(xem ảnh)').slice(0,1500),aiImg)}catch(e){if(e&&e.code==='not_granted'){SAMPLE=null;aiMode(false)}res=localSuggest(pl,d);res.note='<p class="ainote">'+esc(aiErr(e))+' Tạm dùng gợi ý theo tên ngành.</p>'}}
+      if(pf===pl&&!catp.hidden)aiShow(res)}catch(e){$('aires').innerHTML='<p>'+esc(aiErr(e))+'</p>'}
     finally{aiBusy=false;btn.disabled=false;btn.textContent='Gợi ý'}});
   $('aid').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('aigo').click()}});
   // cả bảng: dòng có tên mà chưa chọn ngành thì AI chọn ngành đúng có phí thấp nhất
@@ -598,7 +612,7 @@ var SP_FEE = {"Máy tính & Laptop":{"Máy Tính Bàn":[["Máy Tính All in one"
       catch(e){fail++;if(e&&(e.code==='rate_limited'||e.code==='not_granted')){flash(aiErr(e));break}}}
     aiBusy=false;btn.disabled=false;btn.textContent='AI chọn ngành cho cả bảng';
     flash('AI đã chọn ngành cho '+done+' ô'+(fail?', '+fail+' ô chưa tìm được':'')+'. Bấm vào ngành để xem các lựa chọn khác.')});
-  (async function(){try{if(!window.claude||!claude.use)return;var sm=await claude.use('sample');if(!sm)return;SAMPLE=sm;$('aib').hidden=false;$('aiall').hidden=false;
+  (async function(){try{if(!window.claude||!claude.use)return;var sm=await claude.use('sample');if(!sm)return;SAMPLE=sm;aiMode(true);
     try{var lim=await sm.limits();if(lim&&lim.images)$('aifl').hidden=false}catch(_){}}catch(_){}})();
 
   /* lợi nhuận theo % hoặc đ */
