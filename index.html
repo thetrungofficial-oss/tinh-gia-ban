@@ -578,14 +578,25 @@ var SP_FEE = {"Máy tính & Laptop":{"Máy Tính Bàn":[["Máy Tính All in one"
     return{list:list,best:best}}
   // gợi ý không cần AI: tìm theo tên trong danh mục, giữ các ngành khớp nhất rồi xếp theo phí
   function localSuggest(pl,desc){var STOP=' cho va cua voi loai hang san pham sp the mot cai chiec bo set size mau new hot sale gia re cao cap chinh hang '.split(' ');
-    var w=fold(String(desc||'')).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(function(y){return y.length>=2&&STOP.indexOf(y)<0&&!/^\d+$/.test(y)}).slice(0,12);
+    var SYN=[[/\bbalo\b/g,'ba lo'],[/\bao phong\b/g,'ao thun'],[/\bsneaker\b/g,'giay the thao'],[/\blaptop\b/g,'may tinh xach tay'],[/\bdep\b/g,'dep'],[/\bsandal\b/g,'sandal'],[/\bvi da\b/g,'vi'],[/\bdam\b/g,'vay']];
+    var q0=fold(String(desc||'')).replace(/[^a-z0-9 ]/g,' ');SYN.forEach(function(r){q0=q0.replace(r[0],r[1])});var w=q0.split(/\s+/).filter(function(y){return y.length>=2&&STOP.indexOf(y)<0&&!/^\d+$/.test(y)}).slice(0,12);
     if(!w.length)return{list:[],best:null,local:true};var used=/(^| )(cu|da qua su dung|second|2hand|like new)( |$)/.test(' '+fold(desc)+' ');
-    var t0=t;t=TS[pl];try{var sc=flat(pl).map(function(x){if(!used&&/da qua su dung/.test(x.k))return null;var h=' '+x.k+' ',c=' '+x.c+' ',s=0,hc=0;
-      w.forEach(function(y){if(c.indexOf(' '+y+' ')>-1){s+=3;hc++}else if(c.indexOf(' '+y)>-1){s+=2;hc++}else if(h.indexOf(' '+y)>-1)s+=1});
-      if(!hc&&s<2)return null;return{x:x,s:s}}).filter(Boolean);
+    var t0=t;t=TS[pl];try{var sc=flat(pl).map(function(x){if(!used&&/da qua su dung/.test(x.k))return null;
+      var cw=x.c.trim().split(/\s+/),bw=fold(x.p[1]).replace(/[^a-z0-9 ]/g,' ').trim().split(/\s+/),s=0,hit=0;
+      w.forEach(function(y,qi){var ci=cw.indexOf(y),bi=bw.indexOf(y);
+        if(ci===0){s+=qi===0?6:4;hit++}            // tên ngành bắt đầu bằng chữ này: khớp mạnh nhất
+        else if(ci>0){s+=cw[ci-1]===w[qi-1]?4:1.5;hit++} // nằm giữa tên: chỉ khớp mạnh khi đi liền chữ trước như anh gõ
+        else if(bi===0){s+=2;hit++}               // nhóm cấp 2 bắt đầu bằng chữ này (VD: Áo nam)
+        else if(bi>0){s+=1}});
+      if(!hit)return null;s-=Math.max(0,cw.length-w.length)*0.4;var K=' '+x.k+' ';
+      var G=w.indexOf('nu')>-1||w.indexOf('nam')>-1;if(G&&!/ nam | nu /.test(K))s-=1;
+      if(/ thu cung | cho meo | cho cho /.test(K)&&!w.some(function(y){return['cho','meo','thu','cung','pet'].indexOf(y)>-1}))s-=2.5;
+      if(/ tre em | be trai | be gai | tre so sinh | thai san /.test(K)&&!w.some(function(y){return['be','tre','em','so','sinh','bau','kid'].indexOf(y)>-1}))s-=1.5;
+      if(w.indexOf('nu')>-1&&/ nam /.test(K)&&!/ nu /.test(K))s-=3;if(w.indexOf('nam')>-1&&/ nu /.test(K)&&!/ nam /.test(K))s-=3; /* đúng giới tính anh gõ */
+      if(/ hoi giao | nam a | cau nguyen /.test(K)&&!w.some(function(y){return['hoi','giao','kurta','kaftan','tunic','cau'].indexOf(y)>-1}))s-=2.5; /* nhóm hàng đặc thù chỉ hiện khi gõ đúng */if(hit<w.length)s-=(w.length-hit)*1.5;return{x:x,s:s}}).filter(Boolean);
       if(!sc.length)return{list:[],best:null,local:true};var top=Math.max.apply(null,sc.map(function(o){return o.s}));
-      var keep=sc.filter(function(o){return o.s>=Math.max(2,top*0.6)}).sort(function(a,b){return b.s-a.s}).slice(0,10);
-      var list=keep.map(function(o){var f=feeAt(pl,o.x.p);return f==null?null:{p:o.x.p,fee:f,fit:o.s===top?'đúng':'có thể',why:''}}).filter(Boolean);
+      var keep=sc.filter(function(o){return o.s>=top-1.2}).sort(function(a,b){return b.s-a.s}).slice(0,12);
+      var list=keep.map(function(o){var f=feeAt(pl,o.x.p);return f==null?null:{p:o.x.p,fee:f,fit:o.s>=top-0.5?'đúng':'có thể',why:''}}).filter(Boolean);
       list.sort(function(a,b){return a.fee-b.fee});var pool=list.filter(function(x){return x.fit==='đúng'});
       return{list:list,best:(pool.length?pool:list)[0]||null,local:true}}finally{t=t0}}
   function aiShow(res){var box=$('aires');
