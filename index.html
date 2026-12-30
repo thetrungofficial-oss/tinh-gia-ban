@@ -542,6 +542,12 @@ var SP_FEE = {"Máy tính & Laptop":{"Máy Tính Bàn":[["Máy Tính All in one"
 
 
   /* ===== AI gợi ý ngành hàng phí thấp nhất ===== */
+  /* gọi AI: bản xem mới gọi thẳng sample(), bản cũ hơn có thể chỉ có sample.json hoặc một hàm con */
+  async function askAI(p,o){var S=SAMPLE;if(!S)throw{code:'not_granted',message:'no sample'};
+    if(typeof S==='function')return S(p,o);
+    var ks=['sample','text','ask','create','complete','run','call'];for(var i=0;i<ks.length;i++){if(typeof S[ks[i]]==='function'){var r=await S[ks[i]](p,o);return typeof r==='string'?{text:r}:r}}
+    if(typeof S.json==='function'){var v=await S.json(p,o);return{text:typeof v==='string'?v:JSON.stringify(v)}}
+    throw{code:'capability_removed',message:'sample không gọi được'}}
   var SAMPLE=null,aiImg=null,aiBusy=false;
   function searchIn(pl,q,n){var t0=t;t=TS[pl];try{return searchIn0(pl,q,n)}finally{t=t0}}
   function searchIn0(pl,q,n){var qq=fold(String(q||'').trim()).replace(/[^a-z0-9 ]/g,' ').trim();if(qq.length<2)return[];var w=qq.split(/\s+/);
@@ -561,7 +567,7 @@ var SP_FEE = {"Máy tính & Laptop":{"Máy Tính Bàn":[["Máy Tính All in one"
       'Không đưa ngành sai bản chất sản phẩm, vì đăng sai ngành có thể bị sàn phạt hoặc ẩn sản phẩm. Ngành "Khác" chỉ dùng khi không có ngành cụ thể hơn. Không chọn nhánh "Đã qua sử dụng" nếu thông tin không nói là hàng cũ.\n'+
       'Trả lời CHỈ bằng JSON, không thêm chữ nào khác: {"candidates":[{"path":["cấp 1","cấp 2","cấp 3"],"fit":"đúng" hoặc "có thể","reason":"lý do ngắn, tiếng Việt"}]}. Tối đa 8 ngành, path chép nguyên văn từ kết quả công cụ. "đúng" = chắc chắn hợp lệ; "có thể" = hợp lệ nhưng không phải ngành chính.';
     var opts={tools:tools};if(img)opts.images=[img];
-    var out=await SAMPLE(prompt,opts),txt=out&&out.text||'',a0=txt.indexOf('{'),a1=txt.lastIndexOf('}'),j=null;
+    var out=await askAI(prompt,opts),txt=out&&out.text||'',a0=txt.indexOf('{'),a1=txt.lastIndexOf('}'),j=null;
     try{j=JSON.parse(txt.slice(a0,a1+1))}catch(_){j=null}
     if(!j||!j.candidates){var ps=[],re=/\[\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\]/g,mm;while((mm=re.exec(txt)))ps.push({path:[mm[1],mm[2],mm[3]],fit:'đúng'});if(!ps.length)throw{code:'bad_json',message:'AI không trả về danh sách ngành'};j={candidates:ps}}
     var seen={},list=[];
